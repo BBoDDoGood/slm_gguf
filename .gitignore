@@ -1,0 +1,6 @@
+# 무시할 폴더
+.venv/
+logs/
+model/
+__pycache__/
+*.pyc

@@ -1,0 +1,23 @@
+# 한국어 보안 챗봇 프로젝트 필수 패키지
+# Hugging Face Transformers 및 관련 라이브러리
+
+# 핵심 머신러닝 패키지
+torch>=2.0.0,<3.0.0
+transformers>=4.30.0,<5.0.0
+huggingface_hub>=0.15.0,<1.0.0
+
+# 데이터 처리 및 유틸리티 (표준 라이브러리 사용 - 별도 설치 불필요)
+# csv, os, sys, random, re, datetime, typing은 Python 표준 라이브러리
+
+# 개발 및 테스팅 도구 (선택사항)
+# datasets>=2.10.0,<3.0.0  # 추후 데이터셋 확장 시 필요
+# accelerate>=0.20.0,<1.0.0  # 학습 성능 향상 시 필요
+# tensorboard>=2.12.0,<3.0.0  # 학습 모니터링 시 필요
+
+# 의존성 호환성 보장
+numpy>=1.21.0,<2.0.0
+tokenizers>=0.13.0,<1.0.0
+
+# 추가 권장 패키지 (성능 향상)
+# safetensors>=0.3.0,<1.0.0  # 안전한 모델 저장/로드
+# flash-attn>=2.0.0,<3.0.0  # 어텐션 최적화 (GPU 환경에서)

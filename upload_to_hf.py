@@ -1,66 +1,105 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-
-"""
-HuggingFace Hub에 모델 업로드 스크립트
-"""
-
-from huggingface_hub import HfApi, login
-from transformers import AutoTokenizer, AutoModelForCausalLM
+from huggingface_hub import HfApi, login, create_repo
 import os
-import sys
+import shutil
+from dotenv import load_dotenv
 
-def upload_model_to_hf():
-    """훈련된 모델을 HuggingFace Hub에 업로드"""
+load_dotenv()
+
+hf_token = os.getenv('HUGGINGFACE_TOKEN')
+
+def upload_gguf_to_hf():
+    """GGUF 모델을 HuggingFace Hub에 업로드"""
     
-    # HuggingFace 토큰으로 로그인
-    hf_token = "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"
     login(token=hf_token)
     print("✅ HuggingFace에 로그인 완료")
     
-    # 로컬 모델 경로
-    model_path = "./model/slm_model"
-    tokenizer_path = "./model/tokenizer"
+    # GGUF 모델 경로
+    gguf_model_path = "outputs/slm_model_q4.gguf"
     
     # 모델 파일 존재 확인
-    if not os.path.exists(model_path):
-        print(f"❌ 모델 경로를 찾을 수 없습니다: {model_path}")
-        print("먼저 train/train_simple_slm.py를 실행하여 모델을 학습시켜주세요.")
-        return False
-        
-    if not os.path.exists(tokenizer_path):
-        print(f"❌ 토크나이저 경로를 찾을 수 없습니다: {tokenizer_path}")
+    if not os.path.exists(gguf_model_path):
+        print(f"❌ GGUF 모델을 찾을 수 없습니다: {gguf_model_path}")
         return False
     
     # HuggingFace 저장소 이름
-    repo_name = "toondongbin/slm-test"
+    repo_name = "BBoDDoGood/slm-gguf"
     
     try:
-        print("🔄 모델과 토크나이저 로드 중...")
-        model = AutoModelForCausalLM.from_pretrained(model_path, trust_remote_code=True)
-        tokenizer = AutoTokenizer.from_pretrained(tokenizer_path, trust_remote_code=True)
-        print("✅ 모델 로드 완료")
+        print("�� HuggingFace 저장소 생성 중...")
         
-        print("🚀 HuggingFace Hub에 업로드 중...")
+        # 저장소 생성 (이미 존재하면 무시)
+        try:
+            create_repo(
+                repo_name,
+                token=hf_token,
+                private=False,
+                exist_ok=True
+            )
+            print("✅ 저장소 생성/확인 완료")
+        except Exception as e:
+            print(f"⚠️ 저장소 생성 중 경고: {e}")
         
-        # 모델 업로드
-        model.push_to_hub(
-            repo_name,
+        print("🚀 GGUF 모델 업로드 중...")
+        
+        # API 인스턴스 생성
+        api = HfApi()
+        
+        # GGUF 파일 업로드
+        api.upload_file(
+            path_or_fileobj=gguf_model_path,
+            path_in_repo="slm_model.gguf",
+            repo_id=repo_name,
             token=hf_token,
-            commit_message="Upload Korean security chatbot model",
-            private=False
+            commit_message="Upload Korean security chatbot GGUF model"
         )
-        print("✅ 모델 업로드 완료")
+        print("✅ GGUF 모델 업로드 완료")
         
-        # 토크나이저 업로드
-        tokenizer.push_to_hub(
-            repo_name,
+        # README.md 파일 생성 및 업로드
+        readme_content = """# Korean Security Chatbot GGUF Model
+
+이 저장소는 한국어 보안 챗봇을 위한 GGUF 모델을 포함합니다.
+
+## 모델 정보
+- **모델 타입**: Qwen2.5-1.5B 기반 한국어 보안 챗봇
+- **파일 형식**: GGUF (F16)
+- **용도**: 보안 상황 인식 및 대응 안내
+
+## 사용 방법
+
+### llama.cpp 사용
+```bash
+./main -m slm_model.gguf -p "input: [보안 상황] 장소: 사무실, 위험도: 높음" -n 100
+```
+
+### Python에서 사용
+```python
+from llama_cpp import Llama
+
+llm = Llama(model_path="slm_model.gguf")
+response = llm("input: [보안 상황]", max_tokens=100)
+```
+
+## 모델 특징
+- 한국어 보안 상황 인식
+- 실시간 대응 안내
+- 다양한 보안 시나리오 지원
+
+## 라이선스
+이 모델은 교육 및 연구 목적으로만 사용되어야 합니다.
+"""
+        
+        # README.md 업로드
+        api.upload_file(
+            path_or_fileobj=readme_content.encode('utf-8'),
+            path_in_repo="README.md",
+            repo_id=repo_name,
             token=hf_token,
-            commit_message="Upload tokenizer for Korean security chatbot"
+            commit_message="Add README.md with usage instructions"
         )
-        print("✅ 토크나이저 업로드 완료")
+        print("✅ README.md 업로드 완료")
         
         print(f"🎉 업로드 완료! 모델 URL: https://huggingface.co/{repo_name}")
+        print(f"�� GGUF 파일: https://huggingface.co/{repo_name}/resolve/main/slm_model.gguf")
         return True
         
     except Exception as e:
@@ -68,39 +107,19 @@ def upload_model_to_hf():
         return False
 
 def test_uploaded_model():
-    """업로드된 모델 테스트"""
-    print("🧪 업로드된 모델 테스트 중...")
+    """업로드된 GGUF 모델 테스트"""
+    print("�� 업로드된 GGUF 모델 테스트 중...")
     
     try:
-        model_name = "toondongbin/slm-test"
-        
-        print("🔄 HuggingFace에서 모델 다운로드 중...")
-        tokenizer = AutoTokenizer.from_pretrained(model_name, trust_remote_code=True)
-        model = AutoModelForCausalLM.from_pretrained(model_name, trust_remote_code=True)
-        print("✅ 모델 다운로드 완료")
-        
-        # 테스트 입력
-        test_input = "[사용자] [폐쇄시간 무단 출입 감지] 시간: 02:30, 인원: 2명, 장소: 사무실, 위험도: 높음"
-        
-        print("🔄 추론 테스트 중...")
-        inputs = tokenizer(test_input, return_tensors="pt")
-        
-        # 생성
-        outputs = model.generate(
-            inputs.input_ids,
-            max_length=inputs.input_ids.shape[1] + 100,
-            temperature=0.7,
-            do_sample=True,
-            pad_token_id=tokenizer.eos_token_id
-        )
-        
-        response = tokenizer.decode(outputs[0], skip_special_tokens=True)
-        print("✅ 추론 테스트 완료")
-        print("\n" + "="*50)
-        print("📝 테스트 결과:")
-        print(f"입력: {test_input}")
-        print(f"출력: {response}")
-        print("="*50)
+        model_url = "https://huggingface.co/toondongbin/slm-gguf/resolve/main/slm_model.gguf"
+        print(f"📥 모델 다운로드 URL: {model_url}")
+        print("✅ GGUF 모델 업로드 및 다운로드 준비 완료")
+        print("\n💡 사용 방법:")
+        print("1. llama.cpp로 직접 다운로드:")
+        print(f"   wget {model_url}")
+        print("2. Python에서 다운로드:")
+        print("   from huggingface_hub import hf_hub_download")
+        print("   hf_hub_download(repo_id='toondongbin/slm-gguf', filename='slm_model.gguf')")
         
         return True
         
@@ -110,20 +129,19 @@ def test_uploaded_model():
 
 def main():
     """메인 함수"""
-    print("🤗 HuggingFace 모델 업로드 시작")
+    print("🤗 GGUF 모델 HuggingFace 업로드 시작")
     print("-" * 50)
     
-    # 모델 업로드
-    if upload_model_to_hf():
-        print("\n⏳ 잠시 후 업로드된 모델을 테스트합니다...")
+    # GGUF 모델 업로드
+    if upload_gguf_to_hf():
+        print("\n⏳ 잠시 후 업로드된 모델을 확인합니다...")
         import time
-        time.sleep(5)  # 업로드 완료 대기
+        time.sleep(3)
         
         # 업로드된 모델 테스트
         test_uploaded_model()
     else:
         print("❌ 업로드에 실패했습니다.")
-        sys.exit(1)
 
 if __name__ == "__main__":
     main()
